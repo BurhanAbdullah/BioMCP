@@ -21,7 +21,7 @@ def test_registry_provenance_is_canonical_and_deterministic():
     result = registry_provenance_summary()
     assert result["source"] == "canonical_registry"
     assert result["schema_version"] == "1.3"
-    assert result["server_count"] == 7
+    assert result["server_count"] == 8
     assert len(result["sha256"]) == 64
     assert result["sha256"] == registry_provenance_summary()["sha256"]
 
@@ -31,5 +31,5 @@ def test_registry_cli_provenance_emits_machine_readable_summary(capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["source"] == "canonical_registry"
     assert payload["schema_version"] == "1.3"
-    assert payload["server_count"] == 7
+    assert payload["server_count"] == 8
     assert len(payload["sha256"]) == 64
