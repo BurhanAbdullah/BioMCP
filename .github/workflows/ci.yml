@@ -24,11 +24,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip build
-      - run: python -m pip install -e '.[test]'
+      - run: python -m pip install -e '.[test,sequence]'
       - run: python -m pytest -q
       - run: python -m biomcp --version
       - run: python -m biomcp list
-      - run: python -m biomcp install --servers bioimage,imagej,llm --clients generic --dry-run
+      - run: python -m biomcp install --servers bioimage,imagej,llm,sequence --clients generic --dry-run
       - name: Validate live BioImage MCP contract
         run: python -m biomcp validate bioimage
       - name: Validate registry contract and source/package consistency
@@ -43,7 +43,7 @@ jobs:
           assert root == packaged, 'root and packaged registries differ'
           data = load_registry()
           installable = {x['name'] for x in data['servers'] if x['installable']}
-          assert installable == {'bioimage', 'imagej', 'llm'}
+          assert installable == {'bioimage', 'imagej', 'llm', 'sequence'}
           assert {'pymol', 'cellprofiler', 'blastplus'} <= {x['name'] for x in data['servers']}
           print('registry contract and consistency checks passed')
           PY
@@ -53,7 +53,8 @@ jobs:
           from biomcp_servers.bioimage import create_server as bioimage
           from biomcp_servers.imagej import create_server as imagej
           from biomcp_servers.llm import create_server as llm
-          for name, factory in [("bioimage", bioimage), ("imagej", imagej), ("llm", llm)]:
+          from biomcp_servers.sequence import create_server as sequence
+          for name, factory in [("bioimage", bioimage), ("imagej", imagej), ("llm", llm), ("sequence", sequence)]:
               server = factory()
               assert server is not None, name
               print(f"{name}: factory initialized")
@@ -87,14 +88,14 @@ jobs:
       - name: Install and exercise the wheel outside the source tree
         run: |
           WHEEL=$(echo dist/*.whl)
-          python -m pip install "$WHEEL[bioimage]"
+          python -m pip install "$WHEEL[bioimage,sequence]"
           cd /tmp
           biomcp --version
           biomcp list
           biomcp validate bioimage
           python - <<'PY'
           from importlib.metadata import entry_points
-          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm"}
+          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm", "biomcp-sequence"}
           actual = {ep.name for ep in entry_points(group="console_scripts") if ep.name in expected}
           assert actual == expected, actual
           PY
@@ -104,7 +105,7 @@ jobs:
           python -m venv /tmp/biomcp-sdist-env
           /tmp/biomcp-sdist-env/bin/python -m pip install --upgrade pip
           SDIST=$(echo dist/*.tar.gz)
-          /tmp/biomcp-sdist-env/bin/python -m pip install "$SDIST[bioimage]"
+          /tmp/biomcp-sdist-env/bin/python -m pip install "$SDIST[bioimage,sequence]"
           cd /tmp
           /tmp/biomcp-sdist-env/bin/biomcp --version
           /tmp/biomcp-sdist-env/bin/biomcp list
