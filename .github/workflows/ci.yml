@@ -72,7 +72,7 @@ jobs:
       - name: Lint BioIO contracts and regression tests
         run: ruff check --select E4,E7,E9,F src/bioio tests/test_bioio_core.py
       - name: Type-check BioIO contracts
-        run: mypy --ignore-missing-imports --follow-imports=silent --disable-error-code=override src/bioio
+        run: mypy --ignore-missing-imports --follow-imports=silent src/bioio
 
   package-consumer:
     runs-on: ubuntu-latest
