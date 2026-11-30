@@ -109,8 +109,14 @@ def sha256_file(
     if not isinstance(allow_symlinks, bool):
         raise ValueError("allow_symlinks must be a boolean")
     source = Path(path).expanduser()
-    if not allow_symlinks and source.is_symlink():
+    try:
+        path_stat = source.stat() if allow_symlinks else source.lstat()
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Artifact file does not exist: {source}") from None
+    if not allow_symlinks and stat.S_ISLNK(path_stat.st_mode):
         raise ValueError(f"Artifact path must not be a symbolic link: {source}")
+    if not stat.S_ISREG(path_stat.st_mode):
+        raise ValueError(f"Artifact path must be a regular file: {source}")
 
     flags = os.O_RDONLY
     flags |= getattr(os, "O_BINARY", 0)
