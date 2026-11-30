@@ -7,14 +7,14 @@ def test_validate_registries_reports_consistent_installable_set():
     result = validate_registries()
     assert result["product"] == "BioMCP"
     assert result["registry_consistent"] is True
-    assert result["installable_servers"] == ["bioimage", "imagej", "sequence", "llm"]
+    assert result["installable_servers"] == ["bioimage", "sequence", "imagej", "llm"]
 
 
 def test_registry_cli_validate_emits_machine_readable_summary(capsys):
     assert main(["validate"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["registry_consistent"] is True
-    assert payload["server_count"] == 7
+    assert payload["server_count"] == 8
 
 
 def test_registry_provenance_is_canonical_and_deterministic():
