@@ -100,7 +100,7 @@ jobs:
               + optional.get("sequence", [])
           ))
           Path("/tmp/biomcp-audit-requirements.txt").write_text(
-              "\\n".join(requirements) + "\\n", encoding="utf-8"
+              "\n".join(requirements) + "\n", encoding="utf-8"
           )
           PY
       - name: Audit declared dependencies
