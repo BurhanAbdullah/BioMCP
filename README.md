@@ -429,6 +429,7 @@ biomcp
 biomcp-bioimage
 biomcp-imagej
 biomcp-llm
+biomcp-sequence
 ```
 
 ## 🧑‍💻 Contributing
