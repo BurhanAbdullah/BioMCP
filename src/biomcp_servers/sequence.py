@@ -33,7 +33,7 @@ def _checked_path(path: str) -> Path:
         raise ValueError("BIOMCP_MAX_SEQUENCE_FILE_BYTES must be positive")
     if info.st_size > limit:
         raise ValueError("Sequence input exceeds BIOMCP_MAX_SEQUENCE_FILE_BYTES")
-    return source.resolve()
+    return source.absolute()
 
 
 def _max_records(value: int) -> int:
