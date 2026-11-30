@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +15,55 @@ from urllib.parse import urlparse
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_STATUSES = {"succeeded", "failed", "cancelled", "partial"}
+
+
+class _FrozenDict(dict):
+    """A recursively immutable, deepcopy- and pickle-friendly JSON mapping."""
+
+    def __init__(self, value: Mapping[str, Any] = ()) -> None:
+        dict.__init__(self, {key: _freeze_json(item) for key, item in dict(value).items()})
+
+    @staticmethod
+    def _immutable(*args: Any, **kwargs: Any) -> None:
+        raise TypeError("scientific metadata mappings are read-only")
+
+    __setitem__ = _immutable
+    __delitem__ = _immutable
+    clear = _immutable
+    pop = _immutable
+    popitem = _immutable
+    setdefault = _immutable
+    update = _immutable
+    __ior__ = _immutable
+
+    def __reduce__(self):
+        return (_FrozenDict, (self.to_dict(),))
+
+    def __deepcopy__(self, memo: dict[int, Any]):
+        import copy
+
+        result = _FrozenDict(copy.deepcopy(self.to_dict(), memo))
+        memo[id(self)] = result
+        return result
+
+    def to_dict(self) -> dict[str, Any]:
+        return {key: _thaw_json(value) for key, value in self.items()}
+
+
+def _freeze_json(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return _FrozenDict(value)
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_json(item) for item in value)
+    return value
+
+
+def _thaw_json(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_json(item) for item in value]
+    return value
 
 
 def _json_value(value: Any, *, label: str) -> Any:
@@ -42,16 +93,39 @@ def _require_timestamp(value: str, label: str) -> str:
     return value
 
 
-def sha256_file(path: str | Path, *, chunk_size: int = 1024 * 1024) -> tuple[str, int]:
-    """Return (sha256, byte_size) using bounded-memory streaming."""
+def sha256_file(
+    path: str | Path,
+    *,
+    chunk_size: int = 1024 * 1024,
+    allow_symlinks: bool = False,
+) -> tuple[str, int]:
+    """Return (sha256, byte_size) using bounded-memory streaming.
+
+    Symbolic links are rejected by default. Set allow_symlinks=True only when
+    following a caller-controlled link is an intentional part of the workflow.
+    """
     if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size < 1:
         raise ValueError("chunk_size must be a positive integer")
+    if not isinstance(allow_symlinks, bool):
+        raise ValueError("allow_symlinks must be a boolean")
     source = Path(path).expanduser()
-    if not source.is_file():
-        raise FileNotFoundError(f"Artifact file does not exist: {source}")
-    digest = hashlib.sha256()
-    size = 0
-    with source.open("rb") as stream:
+    if not allow_symlinks and source.is_symlink():
+        raise ValueError(f"Artifact path must not be a symbolic link: {source}")
+
+    flags = os.O_RDONLY
+    flags |= getattr(os, "O_BINARY", 0)
+    if not allow_symlinks:
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(source, flags)
+    except OSError as exc:
+        raise FileNotFoundError(f"Artifact file cannot be opened safely: {source}") from exc
+
+    with os.fdopen(descriptor, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError(f"Artifact path must be a regular file: {source}")
+        digest = hashlib.sha256()
+        size = 0
         while True:
             chunk = stream.read(chunk_size)
             if not chunk:
@@ -81,6 +155,8 @@ class ScientificArtifact:
             raise ValueError("media_type must be a valid type/subtype")
         if not isinstance(self.uri, str) or not self.uri.strip():
             raise ValueError("uri must be a non-empty string")
+        if any(ord(character) < 32 or ord(character) == 127 for character in self.uri):
+            raise ValueError("uri must not contain control characters")
         parsed = urlparse(self.uri)
         if parsed.scheme and parsed.scheme not in {"file", "https", "http", "s3", "gs", "ome-zarr"}:
             raise ValueError(f"unsupported artifact URI scheme: {parsed.scheme}")
@@ -90,7 +166,8 @@ class ScientificArtifact:
             raise ValueError("size_bytes must be a non-negative integer")
         if not isinstance(self.metadata, Mapping):
             raise ValueError("metadata must be a mapping")
-        object.__setattr__(self, "metadata", _json_value(dict(self.metadata), label="metadata"))
+        detached = _json_value(dict(self.metadata), label="metadata")
+        object.__setattr__(self, "metadata", _FrozenDict(detached))
 
     @classmethod
     def from_file(
@@ -100,9 +177,11 @@ class ScientificArtifact:
         media_type: str,
         *,
         metadata: Mapping[str, Any] | None = None,
+        allow_symlinks: bool = False,
     ) -> "ScientificArtifact":
-        source = Path(path).expanduser().resolve()
-        digest, size = sha256_file(source)
+        source = Path(path).expanduser()
+        digest, size = sha256_file(source, allow_symlinks=allow_symlinks)
+        source = source.resolve()
         return cls(
             artifact_id=artifact_id,
             media_type=media_type,
@@ -119,7 +198,7 @@ class ScientificArtifact:
             "uri": self.uri,
             "sha256": self.sha256,
             "size_bytes": self.size_bytes,
-            "metadata": _json_value(dict(self.metadata), label="metadata"),
+            "metadata": self.metadata.to_dict(),
         }
 
 
@@ -152,7 +231,7 @@ class ExecutionProvenance:
         finish = datetime.fromisoformat(self.finished_at.replace("Z", "+00:00"))
         if finish < start:
             raise ValueError("finished_at cannot precede started_at")
-        if self.status not in _ALLOWED_STATUSES:
+        if not isinstance(self.status, str) or self.status not in _ALLOWED_STATUSES:
             raise ValueError(f"status must be one of {sorted(_ALLOWED_STATUSES)}")
         for label, values in (("input_artifacts", self.input_artifacts), ("output_artifacts", self.output_artifacts)):
             if not isinstance(values, (tuple, list)):
@@ -167,7 +246,8 @@ class ExecutionProvenance:
             raise ValueError("parameters must be a mapping")
         if not isinstance(self.warnings, (tuple, list)) or not all(isinstance(x, str) for x in self.warnings):
             raise ValueError("warnings must be a sequence of strings")
-        object.__setattr__(self, "parameters", _json_value(dict(self.parameters), label="parameters"))
+        detached = _json_value(dict(self.parameters), label="parameters")
+        object.__setattr__(self, "parameters", _FrozenDict(detached))
         object.__setattr__(self, "input_artifacts", tuple(self.input_artifacts))
         object.__setattr__(self, "output_artifacts", tuple(self.output_artifacts))
         object.__setattr__(self, "warnings", tuple(self.warnings))
@@ -183,7 +263,7 @@ class ExecutionProvenance:
             "status": self.status,
             "input_artifacts": list(self.input_artifacts),
             "output_artifacts": list(self.output_artifacts),
-            "parameters": _json_value(dict(self.parameters), label="parameters"),
+            "parameters": self.parameters.to_dict(),
             "random_seed": self.random_seed,
             "warnings": list(self.warnings),
         }
