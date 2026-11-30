@@ -6,6 +6,7 @@ import json
 import os
 import re
 import stat
+from types import MappingProxyType
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -17,24 +18,21 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_STATUSES = {"succeeded", "failed", "cancelled", "partial"}
 
 
-class _FrozenDict(dict):
+class _FrozenDict(Mapping[str, Any]):
     """A recursively immutable, deepcopy- and pickle-friendly JSON mapping."""
 
     def __init__(self, value: Mapping[str, Any] | None = None) -> None:
-        dict.__init__(self, {key: _freeze_json(item) for key, item in dict(value or {}).items()})
+        frozen = {key: _freeze_json(item) for key, item in dict(value or {}).items()}
+        self._data = MappingProxyType(frozen)
 
-    @staticmethod
-    def _immutable(*args: Any, **kwargs: Any) -> None:
-        raise TypeError("scientific metadata mappings are read-only")
+    def __getitem__(self, key: str) -> Any:
+        return self._data[key]
 
-    __setitem__ = _immutable
-    __delitem__ = _immutable
-    clear = _immutable
-    pop = _immutable
-    popitem = _immutable
-    setdefault = _immutable
-    update = _immutable
-    __ior__ = _immutable
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
 
     def __reduce__(self):
         return (_FrozenDict, (self.to_dict(),))
