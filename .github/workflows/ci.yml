@@ -89,7 +89,7 @@ jobs:
           python -m pip install --upgrade pip pip-audit
           python -m pip install -e '.[test,sequence]'
       - name: Audit installed dependencies
-        run: pip-audit --strict
+        run: pip-audit --strict --skip-editable
 
   package-consumer:
     runs-on: ubuntu-latest
