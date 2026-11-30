@@ -227,7 +227,7 @@ def test_response_size_limit_applies_to_streams():
 
 
 def test_provider_rejects_non_http_endpoints():
-    with pytest.raises(ValueError, match="HTTP\(S\)"):
+    with pytest.raises(ValueError, match=r"HTTP\(S\)"):
         OpenAICompatibleProvider(ProviderConfig("bad", "file:///tmp/model"))
 
 
