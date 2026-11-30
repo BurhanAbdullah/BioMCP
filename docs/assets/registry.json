@@ -19,11 +19,13 @@
       "dependencies": [
         "numpy",
         "tifffile",
-        "skimage"
+        "skimage",
+        "zarr"
       ],
-      "description": "Open bioimage inspection, intensity and thresholding primitives.",
+      "description": "Microscopy image inspection, OME metadata, intensity QA and thresholding for TIFF and OME-Zarr datasets.",
       "tools": [
         "inspect_image",
+        "inspect_image_metadata",
         "intensity_summary",
         "threshold_image"
       ]
