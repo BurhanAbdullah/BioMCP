@@ -31,6 +31,8 @@ jobs:
       - run: python -m biomcp install --servers bioimage,imagej,llm,sequence --clients generic --dry-run
       - name: Validate live BioImage MCP contract
         run: python -m biomcp validate bioimage
+      - name: Validate live Sequence MCP contract
+        run: python -m biomcp validate sequence
       - name: Validate registry contract and source/package consistency
         run: |
           python - <<'PY'
@@ -70,10 +72,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip ruff "mypy>=1.13,<2"
-      - name: Lint BioIO contracts and regression tests
-        run: ruff check --select E4,E7,E9,F src/bioio tests/test_bioio_core.py tests/test_bioio_image.py
-      - name: Type-check BioIO contracts
-        run: mypy --ignore-missing-imports --follow-imports=silent src/bioio
+      - name: Lint scientific contracts and regression tests
+        run: ruff check --select E4,E7,E9,F src/bioio src/biomcp_servers/sequence.py tests/test_bioio_core.py tests/test_bioio_image.py tests/test_sequence_server.py
+      - name: Type-check scientific contracts
+        run: mypy --ignore-missing-imports --follow-imports=silent src/bioio src/biomcp_servers/sequence.py
 
   package-consumer:
     runs-on: ubuntu-latest
@@ -112,7 +114,7 @@ jobs:
           /tmp/biomcp-sdist-env/bin/biomcp validate bioimage
           /tmp/biomcp-sdist-env/bin/python - <<'PY'
           from importlib.metadata import entry_points
-          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm"}
+          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm", "biomcp-sequence"}
           actual = {ep.name for ep in entry_points(group="console_scripts") if ep.name in expected}
           assert actual == expected, actual
           PY
@@ -128,10 +130,12 @@ jobs:
           import json
           root=json.loads(Path('biomcp/registry.json').read_text())
           packaged=json.loads(Path('src/biomcp/registry.json').read_text())
-          assert root == packaged, 'website and packaged registries must match'
+          website_registry=json.loads(Path('docs/assets/registry.json').read_text())
+          assert root == packaged, 'root and packaged registries must match'
+          assert root == website_registry, 'website and packaged registries must match'
           assert root['product']=='BioMCP'
           names={x['name'] for x in root['servers']}
-          assert {'bioimage','imagej','llm','bionuclei','pymol','cellprofiler','blastplus'} <= names
+          assert {'bioimage','imagej','llm','sequence','bionuclei','pymol','cellprofiler','blastplus'} <= names
           for path in ['docs/index.html','docs/install.html','docs/servers.html','docs/clients.html','docs/architecture.html','docs/examples.html','docs/contributing.html']:
               assert Path(path).is_file(), path
           clients = Path('docs/clients.html').read_text(encoding='utf-8')
