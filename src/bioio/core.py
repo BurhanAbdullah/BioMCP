@@ -20,8 +20,8 @@ _ALLOWED_STATUSES = {"succeeded", "failed", "cancelled", "partial"}
 class _FrozenDict(dict):
     """A recursively immutable, deepcopy- and pickle-friendly JSON mapping."""
 
-    def __init__(self, value: Mapping[str, Any] = ()) -> None:
-        dict.__init__(self, {key: _freeze_json(item) for key, item in dict(value).items()})
+    def __init__(self, value: Mapping[str, Any] | None = None) -> None:
+        dict.__init__(self, {key: _freeze_json(item) for key, item in dict(value or {}).items()})
 
     @staticmethod
     def _immutable(*args: Any, **kwargs: Any) -> None:
@@ -204,7 +204,7 @@ class ScientificArtifact:
             "uri": self.uri,
             "sha256": self.sha256,
             "size_bytes": self.size_bytes,
-            "metadata": self.metadata.to_dict(),
+            "metadata": _thaw_json(self.metadata),
         }
 
 
@@ -269,7 +269,7 @@ class ExecutionProvenance:
             "status": self.status,
             "input_artifacts": list(self.input_artifacts),
             "output_artifacts": list(self.output_artifacts),
-            "parameters": self.parameters.to_dict(),
+            "parameters": _thaw_json(self.parameters),
             "random_seed": self.random_seed,
             "warnings": list(self.warnings),
         }
