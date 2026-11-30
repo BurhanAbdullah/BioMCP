@@ -17,6 +17,7 @@ BioMCP is an open-source MCP platform for connecting LLM hosts to biology, bioin
 - **BioImage Tools** — experimental and installable through the BioMCP package.
 - **ImageJ / Fiji** — experimental and installable when a local ImageJ/Fiji runtime is available.
 - **LLM Bridge** — experimental and installable; uses an OpenAI-compatible endpoint with credentials supplied through the environment.
+- **Sequence Tools** — experimental and installable; validates FASTA/FASTQ and summarizes GFF/GTF and VCF records with Biopython-backed parsing.
 - **BioNuclei** — validated external adapter. BioMCP does not copy or reimplement the BioNuclei scientific engine; users obtain the external `bionuclei-mcp` server through its own release channel.
 - **CellProfiler** — planned; it remains non-installable until an executable adapter and validation suite exist.
 
