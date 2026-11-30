@@ -1,0 +1,4 @@
+##gff-version 3
+chr1	test	gene	1	100	.	+	.	ID=gene1;Name=Gene1
+chr1	test	exon	1	50	.	+	.	Parent=gene1
+chr2	test	CDS	10	30	5.0	-	0	ID=cds1
