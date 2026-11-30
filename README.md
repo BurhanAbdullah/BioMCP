@@ -173,7 +173,7 @@ Python 3.10+ is required.
 Integration families can be installed through optional dependencies when required:
 
 ```bash
-pip install 'biomcp[bioimage]'
+pip install 'biomcp[bioimage]'\n\n# Sequence and annotation inspection\npip install 'biomcp[sequence]'
 ```
 
 Testing dependencies:
