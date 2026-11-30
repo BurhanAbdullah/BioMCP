@@ -15,7 +15,7 @@ def test_snapshot_preserves_registry_lifecycle_truth():
         "validated": 1,
         "deprecated": 0,
     }
-    assert result["installable_servers"] == ["bioimage", "imagej", "llm"]
+    assert result["installable_servers"] == ["bioimage", "imagej", "sequence", "llm"]
     assert result["external_servers"] == ["bionuclei"]
 
 
