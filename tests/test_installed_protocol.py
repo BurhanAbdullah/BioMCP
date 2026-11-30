@@ -66,6 +66,13 @@ def main() -> None:
         "intensity_summary",
         "threshold_image",
     ]
+    assert asyncio.run(_tools("biomcp-sequence")) == [
+        "sequence_capabilities",
+        "inspect_fasta",
+        "inspect_fastq",
+        "inspect_gff",
+        "inspect_vcf",
+    ]
     assert asyncio.run(_tools("biomcp-imagej")) == ["imagej_status", "run_macro"]
     assert asyncio.run(_tools("biomcp-llm")) == [
         "list_models",
@@ -85,6 +92,14 @@ def main() -> None:
         )
         assert result["shape"] == [2, 2]
         assert result["dtype"] == "uint8"
+
+        fasta = Path(tmp) / "consumer.fasta"
+        fasta.write_text(">consumer-seq\\nACGT\\n", encoding="utf-8")
+        sequence_result = asyncio.run(
+            _call("biomcp-sequence", "inspect_fasta", {"path": str(fasta)})
+        )
+        assert sequence_result["record_count"] == 1
+        assert sequence_result["total_bases"] == 4
 
     status = asyncio.run(_call("biomcp-imagej", "imagej_status", {}))
     assert status == {"configured": False, "executable": None}
