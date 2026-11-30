@@ -94,7 +94,7 @@ def main() -> None:
         assert result["dtype"] == "uint8"
 
         fasta = Path(tmp) / "consumer.fasta"
-        fasta.write_text(">consumer-seq\\nACGT\\n", encoding="utf-8")
+        fasta.write_text(">consumer-seq\nACGT\n", encoding="utf-8")
         sequence_result = asyncio.run(
             _call("biomcp-sequence", "inspect_fasta", {"path": str(fasta)})
         )
