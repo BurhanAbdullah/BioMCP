@@ -84,12 +84,27 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install dependency audit tools and project extras
+      - name: Install dependency audit tool
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Resolve declared runtime and test dependencies
         run: |
-          python -m pip install --upgrade pip pip-audit
-          python -m pip install -e '.[test,sequence]'
-      - name: Audit installed dependencies
-        run: pip-audit --strict --skip-editable
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          optional = project.get("optional-dependencies", {})
+          requirements = list(dict.fromkeys(
+              project.get("dependencies", [])
+              + optional.get("test", [])
+              + optional.get("sequence", [])
+          ))
+          Path("/tmp/biomcp-audit-requirements.txt").write_text(
+              "\\n".join(requirements) + "\\n", encoding="utf-8"
+          )
+          PY
+      - name: Audit declared dependencies
+        run: pip-audit --strict -r /tmp/biomcp-audit-requirements.txt
 
   package-consumer:
     runs-on: ubuntu-latest
