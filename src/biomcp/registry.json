@@ -31,6 +31,31 @@
       ]
     },
     {
+      "name": "sequence",
+      "display_name": "Sequence and Annotation Tools",
+      "category": "sequence-analysis",
+      "kind": "open-source",
+      "status": "experimental",
+      "installable": true,
+      "package_extra": "sequence",
+      "distribution": "biomcp",
+      "command": "biomcp-sequence",
+      "transport": [
+        "stdio"
+      ],
+      "dependencies": [
+        "Bio"
+      ],
+      "description": "Biopython-backed FASTA/FASTQ inspection and validated GFF/GTF and VCF summaries; reports BLAST+ availability without claiming search execution.",
+      "tools": [
+        "sequence_capabilities",
+        "inspect_fasta",
+        "inspect_fastq",
+        "inspect_gff",
+        "inspect_vcf"
+      ]
+    },
+    {
       "name": "imagej",
       "display_name": "ImageJ / Fiji",
       "category": "bioimaging",
