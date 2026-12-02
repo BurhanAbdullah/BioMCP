@@ -1,10 +1,11 @@
 from biomcp_servers.bioimage import create_server as create_bioimage
 from biomcp_servers.imagej import create_server as create_imagej
 from biomcp_servers.llm import create_server as create_llm
+from biomcp_servers.sequence import create_server as create_sequence
 
 
 def test_all_installable_server_factories_initialize():
-    for factory in (create_bioimage, create_imagej, create_llm):
+    for factory in (create_bioimage, create_imagej, create_llm, create_sequence):
         server = factory()
         assert server is not None
 

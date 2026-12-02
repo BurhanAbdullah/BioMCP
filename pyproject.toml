@@ -18,8 +18,9 @@ dependencies = ["mcp>=2,<3", "jsonschema>=4.20,<5"]
 bioimage = ["numpy>=1.24", "tifffile>=2023", "scikit-image>=0.22", "zarr>=2.16,<3"]
 imagej = ["pyimagej>=1.7"]
 llm = []
-test = ["pytest>=8,<9", "numpy>=1.24", "tifffile>=2023", "scikit-image>=0.22", "zarr>=2.16,<3", "uvicorn>=0.30,<1"]
-all = ["numpy>=1.24", "tifffile>=2023", "scikit-image>=0.22", "zarr>=2.16,<3", "pyimagej>=1.7", "pytest>=8,<9"]
+sequence = ["biopython>=1.83"]
+test = ["pytest>=9.0.3,<10", "numpy>=1.24", "tifffile>=2023", "scikit-image>=0.22", "zarr>=2.16,<3", "biopython>=1.83", "uvicorn>=0.30,<1"]
+all = ["numpy>=1.24", "tifffile>=2023", "scikit-image>=0.22", "zarr>=2.16,<3", "pyimagej>=1.7", "biopython>=1.83", "pytest>=9.0.3,<10"]
 
 [project.scripts]
 biomcp = "biomcp.cli:main"
@@ -27,6 +28,7 @@ biomcp-registry = "biomcp.registry_cli:main"
 biomcp-bioimage = "biomcp_servers.bioimage:main"
 biomcp-imagej = "biomcp_servers.imagej:main"
 biomcp-llm = "biomcp_servers.llm:main"
+biomcp-sequence = "biomcp_servers.sequence:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

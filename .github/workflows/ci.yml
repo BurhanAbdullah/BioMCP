@@ -17,20 +17,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip build
-      - run: python -m pip install -e '.[test]'
+      - run: python -m pip install -e '.[test,sequence]'
       - run: python -m pytest -q
       - run: python -m biomcp --version
       - run: python -m biomcp list
-      - run: python -m biomcp install --servers bioimage,imagej,llm --clients generic --dry-run
+      - run: python -m biomcp install --servers bioimage,imagej,llm,sequence --clients generic --dry-run
       - name: Validate live BioImage MCP contract
         run: python -m biomcp validate bioimage
+      - name: Validate live Sequence MCP contract
+        run: python -m biomcp validate sequence
       - name: Validate registry contract and source/package consistency
         run: |
           python - <<'PY'
@@ -43,7 +45,7 @@ jobs:
           assert root == packaged, 'root and packaged registries differ'
           data = load_registry()
           installable = {x['name'] for x in data['servers'] if x['installable']}
-          assert installable == {'bioimage', 'imagej', 'llm'}
+          assert installable == {'bioimage', 'imagej', 'llm', 'sequence'}
           assert {'pymol', 'cellprofiler', 'blastplus'} <= {x['name'] for x in data['servers']}
           print('registry contract and consistency checks passed')
           PY
@@ -53,7 +55,8 @@ jobs:
           from biomcp_servers.bioimage import create_server as bioimage
           from biomcp_servers.imagej import create_server as imagej
           from biomcp_servers.llm import create_server as llm
-          for name, factory in [("bioimage", bioimage), ("imagej", imagej), ("llm", llm)]:
+          from biomcp_servers.sequence import create_server as sequence
+          for name, factory in [("bioimage", bioimage), ("imagej", imagej), ("llm", llm), ("sequence", sequence)]:
               server = factory()
               assert server is not None, name
               print(f"{name}: factory initialized")
@@ -69,10 +72,39 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip ruff "mypy>=1.13,<2"
-      - name: Lint BioIO contracts and regression tests
-        run: ruff check --select E4,E7,E9,F src/bioio tests/test_bioio_core.py tests/test_bioio_image.py
-      - name: Type-check BioIO contracts
-        run: mypy --ignore-missing-imports --follow-imports=silent src/bioio
+      - name: Lint scientific contracts and regression tests
+        run: ruff check --select E4,E7,E9,F src/bioio src/biomcp_servers/sequence.py tests/test_bioio_core.py tests/test_bioio_image.py tests/test_sequence_server.py
+      - name: Type-check scientific contracts
+        run: mypy --ignore-missing-imports --follow-imports=silent src/bioio src/biomcp_servers/sequence.py
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependency audit tool
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Resolve declared runtime and test dependencies
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          optional = project.get("optional-dependencies", {})
+          requirements = list(dict.fromkeys(
+              project.get("dependencies", [])
+              + optional.get("test", [])
+              + optional.get("sequence", [])
+          ))
+          Path("/tmp/biomcp-audit-requirements.txt").write_text(
+              "\n".join(requirements) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Audit declared dependencies
+        run: pip-audit --strict -r /tmp/biomcp-audit-requirements.txt
 
   package-consumer:
     runs-on: ubuntu-latest
@@ -87,14 +119,14 @@ jobs:
       - name: Install and exercise the wheel outside the source tree
         run: |
           WHEEL=$(echo dist/*.whl)
-          python -m pip install "$WHEEL[bioimage]"
+          python -m pip install "$WHEEL[bioimage,sequence]"
           cd /tmp
           biomcp --version
           biomcp list
           biomcp validate bioimage
           python - <<'PY'
           from importlib.metadata import entry_points
-          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm"}
+          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm", "biomcp-sequence"}
           actual = {ep.name for ep in entry_points(group="console_scripts") if ep.name in expected}
           assert actual == expected, actual
           PY
@@ -104,14 +136,14 @@ jobs:
           python -m venv /tmp/biomcp-sdist-env
           /tmp/biomcp-sdist-env/bin/python -m pip install --upgrade pip
           SDIST=$(echo dist/*.tar.gz)
-          /tmp/biomcp-sdist-env/bin/python -m pip install "$SDIST[bioimage]"
+          /tmp/biomcp-sdist-env/bin/python -m pip install "$SDIST[bioimage,sequence]"
           cd /tmp
           /tmp/biomcp-sdist-env/bin/biomcp --version
           /tmp/biomcp-sdist-env/bin/biomcp list
           /tmp/biomcp-sdist-env/bin/biomcp validate bioimage
           /tmp/biomcp-sdist-env/bin/python - <<'PY'
           from importlib.metadata import entry_points
-          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm"}
+          expected = {"biomcp", "biomcp-bioimage", "biomcp-imagej", "biomcp-llm", "biomcp-sequence"}
           actual = {ep.name for ep in entry_points(group="console_scripts") if ep.name in expected}
           assert actual == expected, actual
           PY
@@ -127,10 +159,12 @@ jobs:
           import json
           root=json.loads(Path('biomcp/registry.json').read_text())
           packaged=json.loads(Path('src/biomcp/registry.json').read_text())
-          assert root == packaged, 'website and packaged registries must match'
+          website_registry=json.loads(Path('docs/assets/registry.json').read_text())
+          assert root == packaged, 'root and packaged registries must match'
+          assert root == website_registry, 'website and packaged registries must match'
           assert root['product']=='BioMCP'
           names={x['name'] for x in root['servers']}
-          assert {'bioimage','imagej','llm','bionuclei','pymol','cellprofiler','blastplus'} <= names
+          assert {'bioimage','imagej','llm','sequence','bionuclei','pymol','cellprofiler','blastplus'} <= names
           for path in ['docs/index.html','docs/install.html','docs/servers.html','docs/clients.html','docs/architecture.html','docs/examples.html','docs/contributing.html']:
               assert Path(path).is_file(), path
           clients = Path('docs/clients.html').read_text(encoding='utf-8')

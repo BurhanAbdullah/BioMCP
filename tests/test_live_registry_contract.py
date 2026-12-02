@@ -100,3 +100,14 @@ def test_validate_bioimage_against_live_stdio_server() -> None:
     assert result["declared_transports"] == ["stdio"]
     assert result["missing_tools"] == []
     assert result["unexpected_tools"] == []
+
+
+
+def test_validate_sequence_against_live_stdio_server() -> None:
+    result = contracts.validate_server("sequence")
+
+    assert result["ok"] is True
+    assert result["status"] == "experimental"
+    assert result["transport"] == "stdio"
+    assert result["missing_tools"] == []
+    assert result["unexpected_tools"] == []

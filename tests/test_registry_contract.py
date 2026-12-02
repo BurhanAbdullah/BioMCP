@@ -10,10 +10,10 @@ def test_registry_is_valid_and_has_expected_lifecycle_entries():
     data = load_registry()
     assert data["schema_version"] == "1.3"
     names = {entry["name"] for entry in data["servers"]}
-    assert {"bioimage", "imagej", "llm", "bionuclei", "pymol", "cellprofiler", "blastplus"} <= names
+    assert {"bioimage", "imagej", "sequence", "llm", "bionuclei", "pymol", "cellprofiler", "blastplus"} <= names
 
     installable = [entry for entry in data["servers"] if entry["installable"]]
-    assert {entry["name"] for entry in installable} == {"bioimage", "imagej", "llm"}
+    assert {entry["name"] for entry in installable} == {"bioimage", "imagej", "sequence", "llm"}
     assert all(entry["transport"] for entry in installable)
     assert all(entry["command"] for entry in installable)
 

@@ -14,7 +14,7 @@ def test_registry_is_biomcp():
 
 def test_registry_has_required_families():
     names = {x["name"] for x in load_registry()["servers"]}
-    assert {"bioimage", "imagej", "llm", "bionuclei"} <= names
+    assert {"bioimage", "imagej", "llm", "sequence", "bionuclei"} <= names
 
 
 def test_only_explicit_installable_entries_are_installable():

@@ -10,7 +10,7 @@
 <main>
 <section class="documentation-hero"><div class="wrap"><div class="eyebrow">Technical documentation</div><h1>Everything behind the interface.</h1><p class="lead">The detailed CLI reference, package structure, LLM Gateway, registry contract, scientific tool contracts, security controls, validation, and development requirements live here.</p></div></section>
 <section class="section"><div class="wrap prose">
-<h2>Installation</h2><p>BioMCP is distributed as a Python package.</p><pre>pip install biomcp</pre><p>Python 3.10+ is required.</p><h3>Optional integrations</h3><p>Integration families can be installed through optional dependencies when required:</p><pre>pip install 'biomcp[bioimage]'</pre><p>Testing dependencies:</p><pre>pip install 'biomcp[test]'</pre><p>The core package does not require every scientific application to be installed. Integrations that depend on local software, executables, models, or other runtime assets document those requirements separately.</p>
+<h2>Installation</h2><p>BioMCP is distributed as a Python package.</p><pre>pip install biomcp</pre><p>Python 3.10+ is required.</p><h3>Optional integrations</h3><p>Integration families can be installed through optional dependencies when required:</p><pre>pip install 'biomcp[bioimage]'\n\npip install 'biomcp[sequence]'</pre><p>Testing dependencies:</p><pre>pip install 'biomcp[test]'</pre><p>The core package does not require every scientific application to be installed. Integrations that depend on local software, executables, models, or other runtime assets document those requirements separately.</p>
 <h2>CLI Commands</h2><div class="table-wrap"><table><thead><tr><th>Command</th><th>Description</th></tr></thead><tbody><tr><td><code>biomcp install</code></td><td>Install selected integrations and configure MCP clients</td></tr><tr><td><code>biomcp list</code></td><td>List registered integrations and lifecycle state</td></tr><tr><td><code>biomcp tools &lt;server&gt;</code></td><td>Inspect tools exposed by a registered server</td></tr><tr><td><code>biomcp call &lt;server&gt; &lt;tool&gt;</code></td><td>Invoke a registered MCP tool</td></tr><tr><td><code>biomcp run &lt;server&gt;</code></td><td>Launch a registered MCP server</td></tr><tr><td><code>biomcp doctor</code></td><td>Check dependencies, executables, and configuration</td></tr><tr><td><code>biomcp config</code></td><td>Inspect and manage supported configuration</td></tr></tbody></table></div>
 <h3>Examples</h3><pre>biomcp list
 biomcp tools bioimage
@@ -52,7 +52,8 @@ pip install -e '.[test]'</pre><p>Run the test suite:</p><pre>pytest</pre><p>For 
     └── workflows/</pre><p>Console entry points include:</p><pre>biomcp
 biomcp-bioimage
 biomcp-imagej
-biomcp-llm</pre>
+biomcp-llm
+biomcp-sequence</pre>
 <h2>Contributing</h2><p>Contributions are welcome.</p><p>For a new scientific integration, please provide:</p><ol><li>A clearly defined scientific use case.</li><li>Registry metadata for the integration.</li><li>A documented MCP tool contract.</li><li>A controlled adapter or execution implementation.</li><li>Input and output validation.</li><li>Appropriate failure handling.</li><li>Relevant protocol and integration tests.</li><li>Packaging and installed-consumer validation where applicable.</li><li>Documentation for dependencies, configuration, and runtime requirements.</li></ol><p>Before an integration is described as validated, its implementation and validation evidence should support the stated capability.</p>
 </div></section>
 </main>
