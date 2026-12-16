@@ -337,6 +337,7 @@ def test_external_noninstallable_server_is_discovered_and_called_over_stdio(monk
     monkeypatch.setattr(mcp_client, "get_server", lambda name: entry if name == "external-fixture" else (_ for _ in ()).throw(ValueError(name)))
     image = tmp_path / "external-uint16.tif"
     tifffile.imwrite(image, np.array([[512, 65535]], dtype=np.uint16))
+    monkeypatch.setenv("BIOMCP_ALLOWED_PATHS", str(tmp_path))
 
     tools = discover_tools("external-fixture")
     assert [tool["name"] for tool in tools] == [
