@@ -8,12 +8,11 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 
 from biomcp.http import create_streamable_http_app
+from biomcp.path_policy import resolve_allowed_file
 
 
 def _require_path(path: str) -> Path:
-    p = Path(path).expanduser().resolve()
-    if not p.is_file():
-        raise FileNotFoundError(f"Image file not found: {p}")
+    p = resolve_allowed_file(path)
     limit = int(os.getenv("BIOMCP_MAX_INPUT_BYTES", str(512 * 1024**2)))
     if limit <= 0:
         raise ValueError("BIOMCP_MAX_INPUT_BYTES must be positive")
