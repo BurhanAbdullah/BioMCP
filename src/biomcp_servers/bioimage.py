@@ -27,7 +27,7 @@ def _load_image(path: Path):
         import numpy as np
         import tifffile
     except ImportError as exc:
-        raise RuntimeError("Install with: pip install 'biomcp[bioimage]'") from exc
+        raise RuntimeError('Install with: pip install "biomcp[bioimage] @ git+https://github.com/BurhanAbdullah/BioMCP"') from exc
 
     max_elements = int(os.getenv("BIOMCP_MAX_IMAGE_ELEMENTS", str(100_000_000)))
     if max_elements <= 0:
@@ -108,7 +108,7 @@ def create_server() -> MCPServer:
         try:
             from skimage.filters import threshold_otsu
         except ImportError as exc:
-            raise RuntimeError("Install with: pip install 'biomcp[bioimage]'") from exc
+            raise RuntimeError('Install with: pip install "biomcp[bioimage] @ git+https://github.com/BurhanAbdullah/BioMCP"') from exc
         import numpy as np
 
         t = float(threshold_otsu(a))

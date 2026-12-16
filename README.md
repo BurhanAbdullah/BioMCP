@@ -14,11 +14,13 @@
 
 <p align="center">
   <a href="https://github.com/BurhanAbdullah/BioMCP">GitHub</a> ·
-  <a href="https://burhanabdullah.github.io/BioNuclei-DomainRobust/biomcp.html">Documentation</a> ·
+  <a href="https://burhanabdullah.github.io/BioNuclei-OpenLab/biomcp.html">Documentation</a> ·
   <a href="https://modelcontextprotocol.io/">Model Context Protocol</a>
 </p>
 
 ---
+
+> **Install from GitHub, not from PyPI.** The name `biomcp` on PyPI belongs to a different project by another author. `pip install biomcp` does not install this one.
 
 ## 🌟 What is BioMCP?
 
@@ -65,7 +67,7 @@ The project is built around a few practical goals:
 Install the package:
 
 ```bash
-pip install biomcp
+pip install "biomcp @ git+https://github.com/BurhanAbdullah/BioMCP"
 ```
 
 Check the installation:
@@ -92,6 +94,18 @@ Other registered servers can be launched with the same command:
 biomcp run imagej
 biomcp run llm
 ```
+
+### Use it with BioNuclei
+
+BioNuclei is a separate project with its own MCP server, `bionuclei-mcp`. Install both, and BioMCP can find and call it:
+
+```bash
+pip install "bionuclei[runtime] @ git+https://github.com/BurhanAbdullah/BioNuclei-OpenLab"
+biomcp discover bionuclei
+biomcp call bionuclei inspect_image --arguments '{"input_path": "cells.tif"}'
+```
+
+Its six tools are `inspect_image`, `predict_image`, `evaluate_image`, `compute_instance_metrics`, `load_result_summary` and `read_provenance`. To use them from the browser with an approval step, see the [Studio 2.0 guide](https://burhanabdullah.github.io/BioNuclei-OpenLab/studio2-guide.html).
 
 ### Configure an MCP client
 
@@ -122,7 +136,7 @@ The installer uses the BioMCP registry to determine the server command, dependen
 | **BioImage** | Image inspection, intensity summaries, and thresholding tools | Experimental |
 | **ImageJ / Fiji** | Controlled bridge to a configured local ImageJ/Fiji runtime | Experimental |
 | **LLM Gateway** | Provider-oriented integration for OpenAI-compatible model endpoints | Experimental |
-| **BioNuclei** | External scientific MCP service integration | Validated / External |
+| **BioNuclei** | Segments and measures nuclei, through its own MCP server | External. The MCP connection is validated. Read its [limitations](https://github.com/BurhanAbdullah/BioNuclei-OpenLab/blob/main/docs/LIMITATIONS.md) before you trust results on your own images |
 
 BioMCP uses conservative lifecycle states:
 
@@ -160,10 +174,10 @@ Useful MCP resources:
 
 ## 📦 Installation
 
-BioMCP is distributed as a Python package.
+BioMCP is a Python package, installed from this repository. It is not on PyPI.
 
 ```bash
-pip install biomcp
+pip install "biomcp @ git+https://github.com/BurhanAbdullah/BioMCP"
 ```
 
 Python 3.10+ is required.
@@ -173,13 +187,13 @@ Python 3.10+ is required.
 Integration families can be installed through optional dependencies when required:
 
 ```bash
-pip install 'biomcp[bioimage]'
+pip install "biomcp[bioimage] @ git+https://github.com/BurhanAbdullah/BioMCP"
 ```
 
 Testing dependencies:
 
 ```bash
-pip install 'biomcp[test]'
+pip install "biomcp[test] @ git+https://github.com/BurhanAbdullah/BioMCP"
 ```
 
 The core package does not require every scientific application to be installed. Integrations that depend on local software, executables, models, or other runtime assets document those requirements separately.
@@ -489,14 +503,14 @@ Before an integration is described as validated, its implementation and validati
 
 ## 📚 Documentation
 
-- [BioMCP technical documentation](https://burhanabdullah.github.io/BioNuclei-DomainRobust/biomcp.html)
-- [BioMCP community](https://burhanabdullah.github.io/BioNuclei-DomainRobust/community.html)
+- [BioMCP technical documentation](https://burhanabdullah.github.io/BioNuclei-OpenLab/biomcp.html)
+- [BioMCP community](https://burhanabdullah.github.io/BioNuclei-OpenLab/community.html)
 - [Model Context Protocol](https://modelcontextprotocol.io/)
 - [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
 
 ## 📄 License
 
-BioMCP is released under the MIT License. See the [LICENSE](LICENSE) file for details.
+BioMCP is declared as MIT in `pyproject.toml`. The licence file itself has not been added yet.
 
 ## 🙏 Acknowledgments
 
