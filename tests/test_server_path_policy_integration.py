@@ -31,11 +31,8 @@ def test_imagej_rejects_outside_image_before_execution(monkeypatch, tmp_path):
     macro.write_text("print('test');", encoding="utf-8")
     monkeypatch.setenv("BIOMCP_ALLOWED_PATHS", str(approved))
     monkeypatch.setenv("BIOMCP_IMAGEJ_EXECUTABLE", "/usr/bin/fiji")
-    monkeypatch.setattr(imagej, "_run_macro", lambda *args: pytest.fail("must not execute"))
     with pytest.raises(PermissionError, match="outside configured"):
-        imagej.create_server()
-        # Exercise the same boundary used by the registered run_macro tool.
-        imagej.resolve_allowed_file(str(image))
+        imagej._resolve_inputs(str(image), str(macro))
 
 
 def test_imagej_resolves_both_inputs_inside_approved_root(monkeypatch, tmp_path):
@@ -44,5 +41,4 @@ def test_imagej_resolves_both_inputs_inside_approved_root(monkeypatch, tmp_path)
     image.write_bytes(b"image")
     macro.write_text("print('test');", encoding="utf-8")
     monkeypatch.setenv("BIOMCP_ALLOWED_PATHS", str(tmp_path))
-    assert imagej.resolve_allowed_file(str(image)) == image.resolve()
-    assert imagej.resolve_allowed_file(str(macro)) == macro.resolve()
+    assert imagej._resolve_inputs(str(image), str(macro)) == (image.resolve(), macro.resolve())
