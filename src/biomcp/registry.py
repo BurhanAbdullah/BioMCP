@@ -4,10 +4,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+
+from jsonschema import Draft202012Validator
 from urllib.parse import urlparse
 
 _REPO_REGISTRY = Path(__file__).resolve().parents[2] / "biomcp" / "registry.json"
 _PACKAGED_REGISTRY = Path(__file__).with_name("registry.json")
+_REGISTRY_SCHEMA = Path(__file__).with_name("registry.schema.json")
 REGISTRY_PATH = _REPO_REGISTRY if _REPO_REGISTRY.is_file() else _PACKAGED_REGISTRY
 
 _ALLOWED_STATUS = {"planned", "experimental", "validated", "deprecated"}
@@ -103,6 +106,18 @@ def load_registry(path: Path | None = None) -> dict[str, Any]:
             for capability in capabilities
         ):
             raise ValueError(f"Server {name} contains unsupported capability metadata")
+
+    schema = json.loads(_REGISTRY_SCHEMA.read_text(encoding="utf-8"))
+    errors = sorted(
+        Draft202012Validator(schema).iter_errors(data),
+        key=lambda error: (list(map(str, error.absolute_path)), error.message),
+    )
+    if errors:
+        error = errors[0]
+        location = ".".join(str(part) for part in error.absolute_path) or "$"
+        raise ValueError(
+            f"BioMCP registry schema validation failed at {location}: {error.message}"
+        )
 
     return data
 
