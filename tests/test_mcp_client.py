@@ -331,7 +331,7 @@ def test_external_noninstallable_server_is_discovered_and_called_over_stdio(monk
         "transport": ["stdio"],
         "command": sys.executable,
         "args": ["-m", "biomcp_servers.bioimage"],
-        "config": [],
+        "config": ["BIOMCP_ALLOWED_PATHS"],
         "tools": ["inspect_image", "intensity_summary", "threshold_image"],
     }
     monkeypatch.setattr(mcp_client, "get_server", lambda name: entry if name == "external-fixture" else (_ for _ in ()).throw(ValueError(name)))
