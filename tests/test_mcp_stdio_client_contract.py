@@ -17,6 +17,7 @@ async def _run_stdio_contract(tmp_path):
     params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "biomcp_servers.bioimage"],
+        env={"BIOMCP_ALLOWED_PATHS": str(tmp_path)},
     )
 
     async with Client(params) as client:
