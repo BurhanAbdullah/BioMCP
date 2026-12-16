@@ -103,6 +103,7 @@ def test_registry_default_client_calls_tool_over_real_http(live_http_server, tmp
 
     image = tmp_path / "http-default-contract.tif"
     tifffile.imwrite(image, np.array([[0, 1], [2, 3]], dtype=np.uint8))
+    monkeypatch.setenv("BIOMCP_ALLOWED_PATHS", str(tmp_path))
     result = mcp_client.call_tool(
         "fixture-http",
         "inspect_image",
