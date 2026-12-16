@@ -47,7 +47,7 @@ def test_bioimage_stdio_protocol_calls_tool(tmp_path):
     image = tmp_path / "protocol.tif"
     tifffile.imwrite(image, np.array([[0, 1], [2, 3]], dtype=np.uint8))
     result = asyncio.run(
-        _call_tool("biomcp_servers.bioimage", "inspect_image", {"path": str(image)})
+        _call_tool("biomcp_servers.bioimage", "inspect_image", {"path": str(image)}, env={**os.environ, "BIOMCP_ALLOWED_PATHS": str(tmp_path)})
     )
     assert result["shape"] == [2, 2]
     assert result["dtype"] == "uint8"
