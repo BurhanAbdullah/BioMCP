@@ -44,6 +44,7 @@ class MCPBrokerConfig:
     max_result_bytes: int = 2 * 1024 * 1024
     child_env: tuple[tuple[str, str], ...] = ()
     approval_required_tools: frozenset[str] = frozenset()
+    max_argument_bytes: int = 1024 * 1024
 
     def __post_init__(self) -> None:
         if not self.command or not all(isinstance(item, str) and item for item in self.command):
@@ -58,6 +59,8 @@ class MCPBrokerConfig:
             raise ValueError("MCP broker timeout_seconds must be 1..300")
         if not 1 <= self.max_result_bytes <= 64 * 1024 * 1024:
             raise ValueError("MCP broker max_result_bytes must be 1..67108864")
+        if not 1 <= self.max_argument_bytes <= 64 * 1024 * 1024:
+            raise ValueError("MCP broker max_argument_bytes must be 1..67108864")
         for key, value in self.child_env:
             if not isinstance(key, str) or not isinstance(value, str) or not key:
                 raise ValueError("MCP broker child_env must contain string key/value pairs")
@@ -97,6 +100,12 @@ def broker_config_from_environment() -> MCPBrokerConfig:
         raise RuntimeError("BIOMCP_MCP_TOOL_TIMEOUT_SECONDS must be 1..300")
     if not 1 <= max_bytes <= 64 * 1024 * 1024:
         raise RuntimeError("BIOMCP_MCP_MAX_RESULT_BYTES must be 1..67108864")
+    try:
+        max_argument_bytes = int(os.getenv("BIOMCP_MCP_MAX_ARGUMENT_BYTES", str(1024 * 1024)))
+    except ValueError as exc:
+        raise RuntimeError("BIOMCP_MCP_MAX_ARGUMENT_BYTES must be an integer") from exc
+    if not 1 <= max_argument_bytes <= 64 * 1024 * 1024:
+        raise RuntimeError("BIOMCP_MCP_MAX_ARGUMENT_BYTES must be 1..67108864")
     child_env: tuple[tuple[str, str], ...] = ()
     raw_env = os.getenv("BIOMCP_MCP_SERVER_ENV_JSON")
     if raw_env:
@@ -126,7 +135,7 @@ def broker_config_from_environment() -> MCPBrokerConfig:
     allowed_resolved = {os.path.realpath(path) for path in allowed}
     if resolved not in allowed_resolved:
         raise RuntimeError("configured MCP server executable is not in BIOMCP_MCP_ALLOWED_EXECUTABLES")
-    return MCPBrokerConfig(tuple(command), frozenset(allowed_resolved), frozenset(tools), timeout, max_bytes, child_env, approval_required)
+    return MCPBrokerConfig(tuple(command), frozenset(allowed_resolved), frozenset(tools), timeout, max_bytes, child_env, approval_required, max_argument_bytes)
 
 
 def _run(coro):
@@ -228,6 +237,9 @@ class MCPToolBroker:
             raise RuntimeError("MCP tool is not allowlisted")
         if not isinstance(arguments, dict):
             raise ValueError("arguments must be an object")
+        encoded_arguments = json.dumps(arguments, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        if len(encoded_arguments) > self.config.max_argument_bytes:
+            raise RuntimeError("MCP tool arguments exceed configured argument limit")
 
         validation_error: Exception | None = None
         payload: dict[str, Any] | None = None
