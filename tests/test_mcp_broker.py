@@ -214,3 +214,50 @@ def test_install_verify_allows_client_configuration_after_readiness_passes(monke
 
     assert cli.cmd_install(args) == 0
     assert events == ["install", "verify", "configs"]
+
+
+
+def test_approval_required_tool_is_blocked_without_host_approval():
+    config = MCPBrokerConfig(
+        command=(sys.executable, "-c", SERVER_CODE),
+        allowed_executables=frozenset({os.path.realpath(sys.executable)}),
+        allowed_tools=frozenset({"echo"}),
+        approval_required_tools=frozenset({"echo"}),
+        timeout_seconds=10,
+        max_result_bytes=1024 * 1024,
+    )
+    broker = MCPToolBroker(config)
+    with pytest.raises(PermissionError, match="requires explicit host approval"):
+        broker.call_tool("echo", {"value": "not-approved"})
+
+
+def test_approval_required_tool_executes_only_after_host_callback_approves():
+    decisions = []
+
+    def approve(name, arguments):
+        decisions.append((name, arguments))
+        return True
+
+    config = MCPBrokerConfig(
+        command=(sys.executable, "-c", SERVER_CODE),
+        allowed_executables=frozenset({os.path.realpath(sys.executable)}),
+        allowed_tools=frozenset({"echo"}),
+        approval_required_tools=frozenset({"echo"}),
+        timeout_seconds=10,
+        max_result_bytes=1024 * 1024,
+    )
+    result = MCPToolBroker(config, approval_callback=approve).call_tool(
+        "echo", {"value": "approved"}
+    )
+    assert decisions == [("echo", {"value": "approved"})]
+    assert json.loads(result["content"][0]["text"])["value"] == "approved"
+
+
+def test_approval_required_tools_must_be_allowlisted():
+    with pytest.raises(ValueError, match="also be explicitly allowlisted"):
+        MCPBrokerConfig(
+            command=(sys.executable,),
+            allowed_executables=frozenset({os.path.realpath(sys.executable)}),
+            allowed_tools=frozenset({"read"}),
+            approval_required_tools=frozenset({"delete"}),
+        )
