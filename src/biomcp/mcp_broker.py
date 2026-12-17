@@ -5,6 +5,8 @@ import asyncio
 import json
 import os
 import shutil
+import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -45,6 +47,7 @@ class MCPBrokerConfig:
     child_env: tuple[tuple[str, str], ...] = ()
     approval_required_tools: frozenset[str] = frozenset()
     max_argument_bytes: int = 1024 * 1024
+    max_concurrent_operations: int = 4
 
     def __post_init__(self) -> None:
         if not self.command or not all(isinstance(item, str) and item for item in self.command):
@@ -61,6 +64,8 @@ class MCPBrokerConfig:
             raise ValueError("MCP broker max_result_bytes must be 1..67108864")
         if not 1 <= self.max_argument_bytes <= 64 * 1024 * 1024:
             raise ValueError("MCP broker max_argument_bytes must be 1..67108864")
+        if not 1 <= self.max_concurrent_operations <= 64:
+            raise ValueError("MCP broker max_concurrent_operations must be 1..64")
         seen_env_keys: set[str] = set()
         blocked_env_keys = {key.casefold(): key for key in _BLOCKED_CHILD_ENV_KEYS}
         for key, value in self.child_env:
@@ -116,6 +121,12 @@ def broker_config_from_environment() -> MCPBrokerConfig:
         raise RuntimeError("BIOMCP_MCP_MAX_ARGUMENT_BYTES must be an integer") from exc
     if not 1 <= max_argument_bytes <= 64 * 1024 * 1024:
         raise RuntimeError("BIOMCP_MCP_MAX_ARGUMENT_BYTES must be 1..67108864")
+    try:
+        max_concurrent_operations = int(os.getenv("BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS", "4"))
+    except ValueError as exc:
+        raise RuntimeError("BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS must be an integer") from exc
+    if not 1 <= max_concurrent_operations <= 64:
+        raise RuntimeError("BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS must be 1..64")
     child_env: tuple[tuple[str, str], ...] = ()
     raw_env = os.getenv("BIOMCP_MCP_SERVER_ENV_JSON")
     if raw_env:
@@ -145,7 +156,7 @@ def broker_config_from_environment() -> MCPBrokerConfig:
     allowed_resolved = {os.path.realpath(path) for path in allowed}
     if resolved not in allowed_resolved:
         raise RuntimeError("configured MCP server executable is not in BIOMCP_MCP_ALLOWED_EXECUTABLES")
-    return MCPBrokerConfig(tuple(command), frozenset(allowed_resolved), frozenset(tools), timeout, max_bytes, child_env, approval_required, max_argument_bytes)
+    return MCPBrokerConfig(tuple(command), frozenset(allowed_resolved), frozenset(tools), timeout, max_bytes, child_env, approval_required, max_argument_bytes, max_concurrent_operations)
 
 
 def _run(coro):
@@ -202,6 +213,7 @@ class MCPToolBroker:
     def __init__(self, config: MCPBrokerConfig, approval_callback: Callable[[str, dict[str, Any]], bool] | None = None):
         self.config = config
         self.approval_callback = approval_callback
+        self._operation_slots = threading.BoundedSemaphore(config.max_concurrent_operations)
         executable = shutil.which(config.command[0])
         if executable is None:
             raise ValueError("MCP broker command executable could not be resolved")
@@ -297,14 +309,27 @@ class MCPToolBroker:
         assert payload is not None
         return payload
 
+    def _run_bounded(self, operation: Callable[[], Any]) -> Any:
+        """Run one downstream operation within the shared concurrency and time budgets."""
+        started = time.monotonic()
+        if not self._operation_slots.acquire(timeout=self.config.timeout_seconds):
+            raise TimeoutError("MCP broker operation capacity was unavailable within the timeout budget")
+        try:
+            remaining = self.config.timeout_seconds - (time.monotonic() - started)
+            if remaining <= 0:
+                raise TimeoutError("MCP broker operation capacity consumed the timeout budget")
+            return _run_with_timeout(operation(), remaining)
+        finally:
+            self._operation_slots.release()
+
     def server_metadata(self) -> dict[str, Any]:
-        return _run_with_timeout(self._server_metadata(), self.config.timeout_seconds)
+        return self._run_bounded(self._server_metadata)
 
     def list_tools(self) -> list[dict[str, Any]]:
-        return _run_with_timeout(self._list_tools(), self.config.timeout_seconds)
+        return self._run_bounded(self._list_tools)
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name in self.config.approval_required_tools:
             if self.approval_callback is None or not self.approval_callback(name, arguments):
                 raise PermissionError(f"MCP tool {name!r} requires explicit host approval")
-        return _run_with_timeout(self._call_tool(name, arguments), self.config.timeout_seconds)
+        return self._run_bounded(lambda: self._call_tool(name, arguments))
