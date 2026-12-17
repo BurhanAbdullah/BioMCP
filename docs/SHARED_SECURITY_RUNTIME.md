@@ -43,3 +43,8 @@ The downstream MCP broker can mark a subset of already-allowlisted tools as requ
 When a protected tool is called, the broker requires an application-supplied `approval_callback(name, arguments)` and executes only when that callback returns `True`. If no callback is installed, or it declines the request, execution stops with `PermissionError`. The callback is the integration point for a trusted UI or orchestration layer; a model-generated boolean is not an approval mechanism.
 
 This gate supplements, and does not replace, executable/tool allowlists, JSON Schema validation, path restrictions, timeouts, result-size limits, and OS-level isolation. Deployments must connect the callback to an authenticated human approval workflow before exposing approval-required tools to an agent.
+
+
+## MCP tool argument budgets
+
+The downstream broker rejects serialized tool arguments larger than `BIOMCP_MCP_MAX_ARGUMENT_BYTES` before opening an MCP session or invoking a downstream tool. The default is 1 MiB; accepted configuration is 1 byte through 64 MiB. JSON serialization rejects non-finite numeric values. This bounds request payload size only; deployments still need OS/container CPU, memory, process-count, and network controls.
