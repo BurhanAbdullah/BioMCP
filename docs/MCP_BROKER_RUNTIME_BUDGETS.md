@@ -20,3 +20,10 @@ Child environment overrides are validated using case-insensitive key comparison 
 ## Executable identity at launch
 
 The broker resolves the configured executable once when the broker instance is created, checks that resolved path against the executable allowlist, and passes that absolute path to the stdio transport. It does not ask the child launcher to resolve the original command through PATH again. This prevents a later parent-process PATH change from redirecting launch to a different executable after validation. This check does not protect against an attacker who can replace the executable file or its parent directory; deployments still need trusted, non-writable executable locations and OS-level isolation.
+
+
+## Concurrent downstream operation budget
+
+The MCPBrokerConfig.max_concurrent_operations setting limits simultaneous metadata, discovery, and tool-call lifecycles within one broker instance. The default is 4; valid values are 1–64. Set BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS to configure it. When all slots are occupied, a caller waits only within its existing operation timeout; if capacity does not become available, the call fails with TimeoutError before opening another downstream session. The slot is released on success, failure, or timeout.
+
+This is application-level admission control, not an OS CPU or memory limit. It is scoped to one broker instance and does not coordinate independent processes or broker instances. Hard resource isolation remains the responsibility of the deployment supervisor/container.
