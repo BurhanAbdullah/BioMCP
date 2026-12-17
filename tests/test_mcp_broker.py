@@ -2,7 +2,6 @@ import asyncio
 import json
 import os
 import sys
-import threading
 from argparse import Namespace
 
 import pytest
