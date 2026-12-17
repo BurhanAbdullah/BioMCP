@@ -290,3 +290,29 @@ def test_environment_argument_budget_is_validated(monkeypatch):
     monkeypatch.setenv("BIOMCP_MCP_MAX_ARGUMENT_BYTES", "0")
     with pytest.raises(RuntimeError, match="BIOMCP_MCP_MAX_ARGUMENT_BYTES must be 1..67108864"):
         broker_config_from_environment()
+
+
+@pytest.mark.parametrize("operation", ["list_tools", "call_tool"])
+def test_complete_client_lifecycle_is_bounded_by_timeout(monkeypatch, operation):
+    broker = MCPToolBroker(_config("echo"))
+    broker.config = MCPBrokerConfig(
+        command=broker.config.command,
+        allowed_executables=broker.config.allowed_executables,
+        allowed_tools=broker.config.allowed_tools,
+        timeout_seconds=1,
+        max_result_bytes=broker.config.max_result_bytes,
+        child_env=broker.config.child_env,
+    )
+
+    async def stalled_operation(*args, **kwargs):
+        await asyncio.sleep(2)
+        return []
+
+    method = "_list_tools" if operation == "list_tools" else "_call_tool"
+    monkeypatch.setattr(broker, method, stalled_operation)
+
+    with pytest.raises((TimeoutError, asyncio.TimeoutError)):
+        if operation == "list_tools":
+            broker.list_tools()
+        else:
+            broker.call_tool("echo", {"value": "test"})
