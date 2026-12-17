@@ -11,3 +11,7 @@ The timeout wraps the complete asynchronous operation rather than only individua
 When the budget expires, the operation raises the standard asyncio timeout exception (which is a `TimeoutError` on supported Python versions). Async cancellation is propagated through the MCP client context so its normal cleanup can run. A Python coroutine timeout is not an OS-level kill guarantee: a child process that ignores termination or blocks outside cancellable async code still requires an external process supervisor/container policy. Do not treat this control as CPU, memory, process-count, or network isolation.
 
 The default budget remains 30 seconds and the existing validated range remains 1–300 seconds. No environment variable or public method signature changes are introduced by this change.
+
+## Child environment key policy
+
+Child environment overrides are validated using case-insensitive key comparison on every platform. This is intentionally stricter than POSIX environment semantics so the same broker configuration cannot bypass protected-variable checks when deployed on Windows, where environment variable names are case-insensitive. Duplicate names that differ only by case are rejected rather than relying on platform-specific merge ordering. Protected variables include executable search paths and language/runtime injection hooks.

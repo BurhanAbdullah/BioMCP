@@ -61,11 +61,21 @@ class MCPBrokerConfig:
             raise ValueError("MCP broker max_result_bytes must be 1..67108864")
         if not 1 <= self.max_argument_bytes <= 64 * 1024 * 1024:
             raise ValueError("MCP broker max_argument_bytes must be 1..67108864")
+        seen_env_keys: set[str] = set()
+        blocked_env_keys = {key.casefold(): key for key in _BLOCKED_CHILD_ENV_KEYS}
         for key, value in self.child_env:
             if not isinstance(key, str) or not isinstance(value, str) or not key:
                 raise ValueError("MCP broker child_env must contain string key/value pairs")
-            if key in _BLOCKED_CHILD_ENV_KEYS:
-                raise ValueError(f"MCP broker child_env cannot override {key}")
+            normalized_key = key.casefold()
+            if normalized_key in blocked_env_keys:
+                raise ValueError(
+                    f"MCP broker child_env cannot override {blocked_env_keys[normalized_key]}"
+                )
+            if normalized_key in seen_env_keys:
+                raise ValueError(
+                    "MCP broker child_env cannot contain duplicate names ignoring case"
+                )
+            seen_env_keys.add(normalized_key)
 
 
 def _json_list(name: str) -> list[Any]:
