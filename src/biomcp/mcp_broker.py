@@ -6,7 +6,7 @@ import json
 import os
 import shutil
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from jsonschema import Draft202012Validator, SchemaError
 from mcp import Client, StdioServerParameters
@@ -43,6 +43,7 @@ class MCPBrokerConfig:
     timeout_seconds: float = 30.0
     max_result_bytes: int = 2 * 1024 * 1024
     child_env: tuple[tuple[str, str], ...] = ()
+    approval_required_tools: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if not self.command or not all(isinstance(item, str) and item for item in self.command):
@@ -51,6 +52,8 @@ class MCPBrokerConfig:
             raise ValueError("MCP broker requires at least one allowed executable")
         if not self.allowed_tools:
             raise ValueError("MCP broker requires at least one allowed tool")
+        if not self.approval_required_tools <= self.allowed_tools:
+            raise ValueError("approval-required tools must also be explicitly allowlisted")
         if not 1 <= self.timeout_seconds <= 300:
             raise ValueError("MCP broker timeout_seconds must be 1..300")
         if not 1 <= self.max_result_bytes <= 64 * 1024 * 1024:
@@ -104,6 +107,18 @@ def broker_config_from_environment() -> MCPBrokerConfig:
         if not isinstance(value, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):
             raise RuntimeError("BIOMCP_MCP_SERVER_ENV_JSON must contain a string-to-string JSON object")
         child_env = tuple(sorted(value.items()))
+    approval_required: frozenset[str] = frozenset()
+    raw_approval = os.getenv("BIOMCP_MCP_APPROVAL_REQUIRED_TOOLS")
+    if raw_approval:
+        try:
+            approval_value = json.loads(raw_approval)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("BIOMCP_MCP_APPROVAL_REQUIRED_TOOLS must contain a JSON array") from exc
+        if not isinstance(approval_value, list) or not all(isinstance(item, str) and item for item in approval_value):
+            raise RuntimeError("BIOMCP_MCP_APPROVAL_REQUIRED_TOOLS must contain a JSON string array")
+        approval_required = frozenset(approval_value)
+    if not approval_required <= frozenset(tools):
+        raise RuntimeError("approval-required tools must be included in BIOMCP_MCP_ALLOWED_TOOLS")
     executable = shutil.which(command[0])
     if executable is None:
         raise RuntimeError("configured MCP server executable was not found on PATH")
@@ -111,7 +126,7 @@ def broker_config_from_environment() -> MCPBrokerConfig:
     allowed_resolved = {os.path.realpath(path) for path in allowed}
     if resolved not in allowed_resolved:
         raise RuntimeError("configured MCP server executable is not in BIOMCP_MCP_ALLOWED_EXECUTABLES")
-    return MCPBrokerConfig(tuple(command), frozenset(allowed_resolved), frozenset(tools), timeout, max_bytes, child_env)
+    return MCPBrokerConfig(tuple(command), frozenset(allowed_resolved), frozenset(tools), timeout, max_bytes, child_env, approval_required)
 
 
 def _run(coro):
@@ -160,8 +175,9 @@ def _redact_child_secrets(value: Any, secrets: frozenset[str]) -> Any:
 
 class MCPToolBroker:
     """Discover and invoke an explicitly allowlisted downstream MCP server."""
-    def __init__(self, config: MCPBrokerConfig):
+    def __init__(self, config: MCPBrokerConfig, approval_callback: Callable[[str, dict[str, Any]], bool] | None = None):
         self.config = config
+        self.approval_callback = approval_callback
         resolved = os.path.realpath(shutil.which(config.command[0]) or config.command[0])
         allowed = {os.path.realpath(path) for path in config.allowed_executables}
         if resolved not in allowed:
@@ -256,4 +272,7 @@ class MCPToolBroker:
         return _run(self._list_tools())
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if name in self.config.approval_required_tools:
+            if self.approval_callback is None or not self.approval_callback(name, arguments):
+                raise PermissionError(f"MCP tool {name!r} requires explicit host approval")
         return _run(self._call_tool(name, arguments))
