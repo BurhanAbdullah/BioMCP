@@ -34,3 +34,12 @@ The policy applies to BioImage and ImageJ input paths in this milestone. Other s
 ## Verification
 
 `tests/test_path_policy.py` covers canonical roots, invalid configuration, outside-root paths, and symlink escapes. `tests/test_server_path_policy_integration.py` verifies the BioImage and ImageJ integrations use the shared policy.
+
+
+## Host-mediated tool approval
+
+The downstream MCP broker can mark a subset of already-allowlisted tools as requiring host approval. Configure `BIOMCP_MCP_APPROVAL_REQUIRED_TOOLS` as a JSON array of tool names; every listed tool must also appear in `BIOMCP_MCP_ALLOWED_TOOLS`. Invalid or inconsistent configuration is rejected at startup.
+
+When a protected tool is called, the broker requires an application-supplied `approval_callback(name, arguments)` and executes only when that callback returns `True`. If no callback is installed, or it declines the request, execution stops with `PermissionError`. The callback is the integration point for a trusted UI or orchestration layer; a model-generated boolean is not an approval mechanism.
+
+This gate supplements, and does not replace, executable/tool allowlists, JSON Schema validation, path restrictions, timeouts, result-size limits, and OS-level isolation. Deployments must connect the callback to an authenticated human approval workflow before exposing approval-required tools to an agent.
