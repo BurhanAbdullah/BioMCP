@@ -316,3 +316,16 @@ def test_complete_client_lifecycle_is_bounded_by_timeout(monkeypatch, operation)
             broker.list_tools()
         else:
             broker.call_tool("echo", {"value": "test"})
+
+
+
+def test_stdio_launch_uses_executable_resolved_during_broker_validation(monkeypatch):
+    broker = MCPToolBroker(_config("echo"))
+    expected = os.path.realpath(sys.executable)
+
+    # A PATH change after validation must not redirect the child launch.
+    monkeypatch.setenv("PATH", "/nonexistent")
+    parameters = broker._parameters()
+
+    assert parameters.command == expected
+    assert parameters.args == ["-c", SERVER_CODE]
