@@ -142,6 +142,11 @@ def _run(coro):
     return asyncio.run(coro)
 
 
+def _run_with_timeout(coro, timeout_seconds: float):
+    """Bound the complete async client lifecycle, including session setup/teardown."""
+    return asyncio.run(asyncio.wait_for(coro, timeout=timeout_seconds))
+
+
 def _model_field(value: Any, *names: str) -> Any:
     for name in names:
         if hasattr(value, name):
@@ -278,13 +283,13 @@ class MCPToolBroker:
         return payload
 
     def server_metadata(self) -> dict[str, Any]:
-        return _run(asyncio.wait_for(self._server_metadata(), timeout=self.config.timeout_seconds))
+        return _run_with_timeout(self._server_metadata(), self.config.timeout_seconds)
 
     def list_tools(self) -> list[dict[str, Any]]:
-        return _run(self._list_tools())
+        return _run_with_timeout(self._list_tools(), self.config.timeout_seconds)
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name in self.config.approval_required_tools:
             if self.approval_callback is None or not self.approval_callback(name, arguments):
                 raise PermissionError(f"MCP tool {name!r} requires explicit host approval")
-        return _run(self._call_tool(name, arguments))
+        return _run_with_timeout(self._call_tool(name, arguments), self.config.timeout_seconds)
