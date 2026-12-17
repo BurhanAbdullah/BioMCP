@@ -261,3 +261,32 @@ def test_approval_required_tools_must_be_allowlisted():
             allowed_tools=frozenset({"read"}),
             approval_required_tools=frozenset({"delete"}),
         )
+
+
+def test_tool_arguments_are_bounded_before_downstream_execution():
+    config = MCPBrokerConfig(
+        command=(sys.executable, "-c", SERVER_CODE),
+        allowed_executables=frozenset({os.path.realpath(sys.executable)}),
+        allowed_tools=frozenset({"echo"}),
+        timeout_seconds=10,
+        max_result_bytes=1024 * 1024,
+        max_argument_bytes=8,
+    )
+    broker = MCPToolBroker(config)
+    with pytest.raises(RuntimeError, match="arguments exceed configured argument limit"):
+        broker.call_tool("echo", {"value": "payload-too-large"})
+
+
+def test_argument_budget_rejects_non_finite_json_numbers():
+    broker = MCPToolBroker(_config("echo"))
+    with pytest.raises(ValueError):
+        broker.call_tool("echo", {"value": float("nan")})
+
+
+def test_environment_argument_budget_is_validated(monkeypatch):
+    monkeypatch.setenv("BIOMCP_MCP_SERVER_COMMAND", json.dumps([sys.executable]))
+    monkeypatch.setenv("BIOMCP_MCP_ALLOWED_EXECUTABLES", json.dumps([sys.executable]))
+    monkeypatch.setenv("BIOMCP_MCP_ALLOWED_TOOLS", json.dumps(["echo"]))
+    monkeypatch.setenv("BIOMCP_MCP_MAX_ARGUMENT_BYTES", "0")
+    with pytest.raises(RuntimeError, match="BIOMCP_MCP_MAX_ARGUMENT_BYTES must be 1..67108864"):
+        broker_config_from_environment()
