@@ -329,3 +329,35 @@ def test_stdio_launch_uses_executable_resolved_during_broker_validation(monkeypa
 
     assert parameters.command == expected
     assert parameters.args == ["-c", SERVER_CODE]
+
+
+
+def test_broker_rejects_operations_when_concurrency_budget_is_exhausted():
+    config = MCPBrokerConfig(
+        command=(sys.executable, "-c", SERVER_CODE),
+        allowed_executables=frozenset({os.path.realpath(sys.executable)}),
+        allowed_tools=frozenset({"echo"}),
+        timeout_seconds=1,
+        max_concurrent_operations=1,
+    )
+    broker = MCPToolBroker(config)
+    broker._operation_slots.acquire()
+
+    async def operation():
+        return {}
+
+    with pytest.raises(TimeoutError, match="operation capacity"):
+        broker._run_bounded(lambda: operation())
+    broker._operation_slots.release()
+
+
+def test_environment_concurrency_budget_is_validated(monkeypatch):
+    monkeypatch.setenv("BIOMCP_MCP_SERVER_COMMAND", json.dumps([sys.executable]))
+    monkeypatch.setenv("BIOMCP_MCP_ALLOWED_EXECUTABLES", json.dumps([sys.executable]))
+    monkeypatch.setenv("BIOMCP_MCP_ALLOWED_TOOLS", json.dumps(["echo"]))
+    monkeypatch.setenv("BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS", "3")
+    assert broker_config_from_environment().max_concurrent_operations == 3
+
+    monkeypatch.setenv("BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS", "65")
+    with pytest.raises(RuntimeError, match="BIOMCP_MCP_MAX_CONCURRENT_OPERATIONS must be 1..64"):
+        broker_config_from_environment()
