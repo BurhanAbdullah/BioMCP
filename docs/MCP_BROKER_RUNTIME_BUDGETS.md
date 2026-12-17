@@ -15,3 +15,8 @@ The default budget remains 30 seconds and the existing validated range remains 1
 ## Child environment key policy
 
 Child environment overrides are validated using case-insensitive key comparison on every platform. This is intentionally stricter than POSIX environment semantics so the same broker configuration cannot bypass protected-variable checks when deployed on Windows, where environment variable names are case-insensitive. Duplicate names that differ only by case are rejected rather than relying on platform-specific merge ordering. Protected variables include executable search paths and language/runtime injection hooks.
+
+
+## Executable identity at launch
+
+The broker resolves the configured executable once when the broker instance is created, checks that resolved path against the executable allowlist, and passes that absolute path to the stdio transport. It does not ask the child launcher to resolve the original command through PATH again. This prevents a later parent-process PATH change from redirecting launch to a different executable after validation. This check does not protect against an attacker who can replace the executable file or its parent directory; deployments still need trusted, non-writable executable locations and OS-level isolation.

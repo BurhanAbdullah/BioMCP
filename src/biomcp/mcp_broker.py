@@ -202,15 +202,20 @@ class MCPToolBroker:
     def __init__(self, config: MCPBrokerConfig, approval_callback: Callable[[str, dict[str, Any]], bool] | None = None):
         self.config = config
         self.approval_callback = approval_callback
-        resolved = os.path.realpath(shutil.which(config.command[0]) or config.command[0])
+        executable = shutil.which(config.command[0])
+        if executable is None:
+            raise ValueError("MCP broker command executable could not be resolved")
+        self._resolved_executable = os.path.realpath(executable)
         allowed = {os.path.realpath(path) for path in config.allowed_executables}
-        if resolved not in allowed:
+        if self._resolved_executable not in allowed:
             raise ValueError("MCP broker command executable is not allowlisted")
 
     def _parameters(self) -> StdioServerParameters:
         env = {"PATH": os.environ.get("PATH", "")}
         env.update(dict(self.config.child_env))
-        return StdioServerParameters(command=self.config.command[0], args=list(self.config.command[1:]), env=env)
+        # Pin the executable validated at construction; never resolve it again
+        # through a mutable PATH at process-launch time.
+        return StdioServerParameters(command=self._resolved_executable, args=list(self.config.command[1:]), env=env)
 
     @staticmethod
     def _schema(tool: Any) -> dict[str, Any]:
