@@ -1,0 +1,13 @@
+# MCP Broker Runtime Budgets
+
+The downstream MCP broker applies `MCPBrokerConfig.timeout_seconds` as a wall-clock budget to each synchronous broker operation:
+
+- server metadata discovery;
+- tool catalog discovery;
+- tool invocation, including live tool discovery, schema validation, execution, and client-session teardown.
+
+The timeout wraps the complete asynchronous operation rather than only individual protocol requests. Individual request timeouts remain useful for identifying which protocol operation stalled; the outer budget prevents several individually bounded stages from accumulating into an unbounded broker call.
+
+When the budget expires, the operation raises the standard asyncio timeout exception (which is a `TimeoutError` on supported Python versions). Async cancellation is propagated through the MCP client context so its normal cleanup can run. A Python coroutine timeout is not an OS-level kill guarantee: a child process that ignores termination or blocks outside cancellable async code still requires an external process supervisor/container policy. Do not treat this control as CPU, memory, process-count, or network isolation.
+
+The default budget remains 30 seconds and the existing validated range remains 1–300 seconds. No environment variable or public method signature changes are introduced by this change.
