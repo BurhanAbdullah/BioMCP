@@ -1,4 +1,4 @@
-"""ImageJ/Fiji bridge for BioMCP."""
+"""BioMCP ImageJ/Fiji bridge."""
 from __future__ import annotations
 
 import os
@@ -9,6 +9,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 
 from biomcp.http import create_streamable_http_app
+from biomcp.path_policy import resolve_allowed_file
 
 
 def _executable() -> str | None:
@@ -63,6 +64,11 @@ def _run_macro(binary: str, image: Path, macro: Path, timeout_seconds: int) -> d
     }
 
 
+def _resolve_inputs(image_path: str, macro_path: str) -> tuple[Path, Path]:
+    """Resolve both ImageJ inputs through the shared filesystem boundary."""
+    return resolve_allowed_file(image_path), resolve_allowed_file(macro_path)
+
+
 def create_server() -> MCPServer:
     mcp = MCPServer("BioMCP-ImageJ")
 
@@ -78,12 +84,7 @@ def create_server() -> MCPServer:
         binary = _executable()
         if not binary:
             raise RuntimeError("Set BIOMCP_IMAGEJ_EXECUTABLE")
-        image = Path(image_path).expanduser().resolve()
-        macro = Path(macro_path).expanduser().resolve()
-        if not image.is_file():
-            raise FileNotFoundError(str(image))
-        if not macro.is_file():
-            raise FileNotFoundError(str(macro))
+        image, macro = _resolve_inputs(image_path, macro_path)
         if not 1 <= timeout_seconds <= 900:
             raise ValueError("timeout_seconds must be 1..900")
         return _run_macro(binary, image, macro, timeout_seconds)

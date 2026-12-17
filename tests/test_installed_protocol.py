@@ -79,8 +79,14 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         image = Path(tmp) / "consumer.tif"
         tifffile.imwrite(image, np.array([[0, 1], [2, 3]], dtype=np.uint8))
+        image_env = {**os.environ, "BIOMCP_ALLOWED_PATHS": tmp}
         result = asyncio.run(
-            _call("biomcp-bioimage", "inspect_image", {"path": str(image)})
+            _call(
+                "biomcp-bioimage",
+                "inspect_image",
+                {"path": str(image)},
+                env=image_env,
+            )
         )
         assert result["shape"] == [2, 2]
         assert result["dtype"] == "uint8"

@@ -71,12 +71,13 @@ def test_registry_default_client_discovers_tools_over_real_http(live_http_server
     ]
 
 
-def test_transport_aware_client_calls_tool_over_real_http(live_http_server, tmp_path):
+def test_transport_aware_client_calls_tool_over_real_http(live_http_server, tmp_path, monkeypatch):
     import numpy as np
     import tifffile
 
     image = tmp_path / "http-contract.tif"
     tifffile.imwrite(image, np.array([[0, 1], [2, 3]], dtype=np.uint8))
+    monkeypatch.setenv("BIOMCP_ALLOWED_PATHS", str(tmp_path))
     result = mcp_client.call_tool(
         "fixture-http",
         "inspect_image",
@@ -96,12 +97,13 @@ def test_transport_aware_client_calls_tool_over_real_http(live_http_server, tmp_
     assert result["structured_content"]["ndim"] == 2
 
 
-def test_registry_default_client_calls_tool_over_real_http(live_http_server, tmp_path):
+def test_registry_default_client_calls_tool_over_real_http(live_http_server, tmp_path, monkeypatch):
     import numpy as np
     import tifffile
 
     image = tmp_path / "http-default-contract.tif"
     tifffile.imwrite(image, np.array([[0, 1], [2, 3]], dtype=np.uint8))
+    monkeypatch.setenv("BIOMCP_ALLOWED_PATHS", str(tmp_path))
     result = mcp_client.call_tool(
         "fixture-http",
         "inspect_image",
